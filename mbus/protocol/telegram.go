@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -137,4 +138,14 @@ func ParseTelegram(frame *Frame) (*Telegram, error) {
 	}
 
 	return tel, nil
+}
+
+// JSON returns the telegram as JSON bytes.
+func (t *Telegram) JSON() ([]byte, error) {
+	return json.Marshal(t)
+}
+
+// JSONIndent returns the telegram as indented JSON bytes.
+func (t *Telegram) JSONIndent() ([]byte, error) {
+	return json.MarshalIndent(t, "", "  ")
 }

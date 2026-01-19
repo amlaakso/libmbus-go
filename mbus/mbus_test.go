@@ -1,0 +1,101 @@
+package mbus
+
+import (
+	"bytes"
+	"testing"
+	"time"
+)
+
+type mockPort struct {
+	*bytes.Reader
+}
+
+func (m *mockPort) Write(p []byte) (int, error)          { return len(p), nil }
+func (m *mockPort) Close() error                         { return nil }
+func (m *mockPort) SetReadTimeout(t time.Duration) error { return nil }
+
+func TestReaderReadTelegram(t *testing.T) {
+	// Complete frame with RSP_UD telegram
+	// Using manufacturer ACW encoded as 0x77, 0x04
+	// L = 21 bytes (C, A, CI + 18 data bytes)
+	data := []byte{
+		0x68, 0x15, 0x15, 0x68, // Long frame header (L=21)
+		0x08, 0x01, 0x72, // C, A, CI (3 bytes)
+		0x78, 0x56, 0x34, 0x12, // Device ID (4 bytes)
+		0x77, 0x04, // Manufacturer ACW (2 bytes)
+		0x01,       // Version (1 byte)
+		0x07,       // Medium Water (1 byte)
+		0x05,       // Access number (1 byte)
+		0x00,       // Status (1 byte)
+		0x00, 0x00, // Signature (2 bytes)
+		0x04, 0x13, 0x52, 0x03, 0x00, 0x00, // Data record (6 bytes)
+	}
+	// Calculate and append checksum
+	checkData := data[4:len(data)]
+	var sum byte
+	for _, b := range checkData {
+		sum += b
+	}
+	data = append(data, sum, 0x16)
+
+	port := &mockPort{bytes.NewReader(data)}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	tel, err := reader.ReadTelegram()
+	if err != nil {
+		t.Fatalf("ReadTelegram() error = %v", err)
+	}
+
+	if tel.Manufacturer != "ACW" {
+		t.Errorf("Manufacturer = %q, want ACW", tel.Manufacturer)
+	}
+	if tel.DeviceID != 0x12345678 {
+		t.Errorf("DeviceID = %#x, want 0x12345678", tel.DeviceID)
+	}
+	if tel.Medium.String() != "Water" {
+		t.Errorf("Medium = %q, want Water", tel.Medium.String())
+	}
+}
+
+func TestTelegramJSON(t *testing.T) {
+	// Same test data with ACW manufacturer bytes (L=21)
+	data := []byte{
+		0x68, 0x15, 0x15, 0x68,
+		0x08, 0x01, 0x72,
+		0x78, 0x56, 0x34, 0x12,
+		0x77, 0x04, // ACW
+		0x01,
+		0x07,
+		0x05,
+		0x00,
+		0x00, 0x00,
+		0x04, 0x13, 0x52, 0x03, 0x00, 0x00,
+	}
+	checkData := data[4:]
+	var sum byte
+	for _, b := range checkData {
+		sum += b
+	}
+	data = append(data, sum, 0x16)
+
+	port := &mockPort{bytes.NewReader(data)}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	tel, err := reader.ReadTelegram()
+	if err != nil {
+		t.Fatalf("ReadTelegram() error = %v", err)
+	}
+
+	jsonBytes, err := tel.JSON()
+	if err != nil {
+		t.Fatalf("JSON() error = %v", err)
+	}
+
+	json := string(jsonBytes)
+	if !bytes.Contains(jsonBytes, []byte(`"manufacturer":"ACW"`)) {
+		t.Errorf("JSON missing manufacturer: %s", json)
+	}
+	if !bytes.Contains(jsonBytes, []byte(`"medium":"Water"`)) {
+		t.Errorf("JSON missing medium: %s", json)
+	}
+}
