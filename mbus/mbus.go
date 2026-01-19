@@ -24,9 +24,13 @@ type Reader struct {
 
 // NewSerialReader opens a serial port and returns a Reader.
 func NewSerialReader(device string, config Config) (*Reader, error) {
-	// This would use go.bug.st/serial to open the actual port
-	// For now, return error since we can't open real ports in tests
-	return nil, nil
+	port, err := serial.Open(device, config)
+	if err != nil {
+		return nil, err
+	}
+	return &Reader{
+		sr: serial.NewReader(port, config),
+	}, nil
 }
 
 // NewReaderFromPort creates a Reader from an existing port (for testing).
