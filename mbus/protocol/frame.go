@@ -26,3 +26,12 @@ type Frame struct {
 	CI      byte   // Control Information (long frames only)
 	Data    []byte // User data (long frames only)
 }
+
+// Checksum calculates the M-bus checksum (sum of bytes mod 256).
+func Checksum(data []byte) byte {
+	var sum byte
+	for _, b := range data {
+		sum += b
+	}
+	return sum
+}

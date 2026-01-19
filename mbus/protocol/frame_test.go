@@ -25,3 +25,24 @@ func TestFrameStartStopBytes(t *testing.T) {
 		t.Errorf("AckByte = %#x, want 0xE5", AckByte)
 	}
 }
+
+func TestChecksum(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+		want byte
+	}{
+		{"empty", []byte{}, 0x00},
+		{"single", []byte{0x10}, 0x10},
+		{"overflow", []byte{0xFF, 0x02}, 0x01}, // 0x101 & 0xFF = 0x01
+		{"typical", []byte{0x08, 0x01, 0x72}, 0x7B},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Checksum(tt.data)
+			if got != tt.want {
+				t.Errorf("Checksum(%v) = %#x, want %#x", tt.data, got, tt.want)
+			}
+		})
+	}
+}
