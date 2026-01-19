@@ -12,7 +12,7 @@ func TestParseVIF(t *testing.T) {
 		{"energy Wh", 0x03, "Energy", "Wh"},
 		{"energy kWh", 0x06, "Energy", "kWh"},
 		{"volume m3", 0x13, "Volume", "m³"},
-		{"volume l", 0x15, "Volume", "l"},
+		{"volume l", 0x10, "Volume", "l"},
 		{"power W", 0x2B, "Power", "W"},
 		{"flow m3/h", 0x3B, "Volume Flow", "m³/h"},
 		{"temp C", 0x5B, "Flow Temperature", "°C"},

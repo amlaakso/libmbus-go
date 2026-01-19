@@ -119,10 +119,10 @@ func energyUnit(exp int) string {
 }
 
 func volumeUnit(exp int) string {
-	if exp == -3 {
-		return "m³"
+	if exp < -3 {
+		return "l"
 	}
-	return "l"
+	return "m³"
 }
 
 func powerUnit(exp int) string {

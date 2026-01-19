@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -91,5 +92,58 @@ func TestParseTelegram(t *testing.T) {
 	}
 	if len(tel.DataRecords) != 1 {
 		t.Fatalf("len(DataRecords) = %d, want 1", len(tel.DataRecords))
+	}
+}
+
+func TestParseTelegram_NilFrame(t *testing.T) {
+	_, err := ParseTelegram(nil)
+	if err == nil {
+		t.Fatal("expected error for nil frame, got nil")
+	}
+	if err.Error() != "nil frame" {
+		t.Errorf("error = %q, want %q", err.Error(), "nil frame")
+	}
+}
+
+func TestParseTelegram_NonLongFrame(t *testing.T) {
+	frame := &Frame{
+		Type:    FrameTypeSingleChar,
+		Control: 0xE5,
+	}
+	_, err := ParseTelegram(frame)
+	if err != ErrNotRSPUD {
+		t.Errorf("error = %v, want ErrNotRSPUD", err)
+	}
+}
+
+func TestParseTelegram_WrongCI(t *testing.T) {
+	frame := &Frame{
+		Type:    FrameTypeLong,
+		Control: 0x08,
+		Address: 0x01,
+		CI:      0x51, // Wrong CI (not 0x72)
+		Data:    make([]byte, 20),
+	}
+	_, err := ParseTelegram(frame)
+	if err == nil {
+		t.Fatal("expected error for wrong CI, got nil")
+	}
+	// Check that error wraps ErrNotRSPUD
+	if !errors.Is(err, ErrNotRSPUD) {
+		t.Errorf("error = %v, want wrapped ErrNotRSPUD", err)
+	}
+}
+
+func TestParseTelegram_DataTooShort(t *testing.T) {
+	frame := &Frame{
+		Type:    FrameTypeLong,
+		Control: 0x08,
+		Address: 0x01,
+		CI:      0x72,
+		Data:    []byte{0x01, 0x02, 0x03}, // Only 3 bytes, need at least 12
+	}
+	_, err := ParseTelegram(frame)
+	if err != ErrDataTooShort {
+		t.Errorf("error = %v, want ErrDataTooShort", err)
 	}
 }

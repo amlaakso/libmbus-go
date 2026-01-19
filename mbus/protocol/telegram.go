@@ -83,6 +83,9 @@ var (
 
 // ParseTelegram parses a Frame into a Telegram.
 func ParseTelegram(frame *Frame) (*Telegram, error) {
+	if frame == nil {
+		return nil, errors.New("nil frame")
+	}
 	if frame.Type != FrameTypeLong {
 		return nil, ErrNotRSPUD
 	}
