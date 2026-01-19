@@ -4,13 +4,13 @@ import (
 	"testing"
 )
 
-func TestParseRecord(t *testing.T) {
+func TestParseRawRecord(t *testing.T) {
 	// DIF=0x04 (32-bit int), VIF=0x13 (volume m³, 10^-3), Data=0x52 0x03 0x00 0x00 (850)
 	data := []byte{0x04, 0x13, 0x52, 0x03, 0x00, 0x00}
 
-	record, n, err := ParseRecord(data)
+	record, n, err := ParseRawRecord(data)
 	if err != nil {
-		t.Fatalf("ParseRecord() error = %v", err)
+		t.Fatalf("ParseRawRecord() error = %v", err)
 	}
 	if n != 6 {
 		t.Errorf("bytes consumed = %d, want 6", n)
@@ -21,26 +21,25 @@ func TestParseRecord(t *testing.T) {
 	if record.Unit != "m³" {
 		t.Errorf("Unit = %q, want m³", record.Unit)
 	}
-	// 850 * 10^-3 = 0.850
-	val, ok := record.Value.(float64)
-	if !ok {
-		t.Fatalf("Value type = %T, want float64", record.Value)
+	// Raw value = 850, Multiplier = 10^-3, so final = 850 * 0.001 = 0.850
+	if record.RawValue != 850 {
+		t.Errorf("RawValue = %d, want 850", record.RawValue)
 	}
-	if val < 0.849 || val > 0.851 {
-		t.Errorf("Value = %f, want ~0.850", val)
+	if record.Multiplier < 0.0009 || record.Multiplier > 0.0011 {
+		t.Errorf("Multiplier = %f, want ~0.001", record.Multiplier)
 	}
 }
 
-func TestParseRecords(t *testing.T) {
+func TestParseRawRecords(t *testing.T) {
 	// Two records back to back
 	data := []byte{
 		0x04, 0x13, 0x52, 0x03, 0x00, 0x00, // Volume
 		0x02, 0x5B, 0xE8, 0x03, // Temperature (1000 * 10^-2 = 10.0°C)
 	}
 
-	records, err := ParseRecords(data)
+	records, err := ParseRawRecords(data)
 	if err != nil {
-		t.Fatalf("ParseRecords() error = %v", err)
+		t.Fatalf("ParseRawRecords() error = %v", err)
 	}
 	if len(records) != 2 {
 		t.Fatalf("len(records) = %d, want 2", len(records))

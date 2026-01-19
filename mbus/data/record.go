@@ -1,16 +1,25 @@
 package data
 
-import (
-	"errors"
-
-	"github.com/antti/libmbus-go/mbus/protocol"
-)
+import "errors"
 
 var ErrInvalidRecord = errors.New("invalid data record")
 
-// ParseRecord parses a single data record from the given bytes.
-// Returns the parsed record and number of bytes consumed.
-func ParseRecord(data []byte) (*protocol.DataRecord, int, error) {
+// RawRecord holds raw parsed data from a data record before it's converted
+// to a protocol.DataRecord. This avoids import cycles.
+type RawRecord struct {
+	Function    string
+	StorageNum  int
+	Description string
+	Unit        string
+	Multiplier  float64
+	RawValue    int64
+	FloatValue  float64
+	IsFloat     bool
+}
+
+// ParseRawRecord parses a single data record from the given bytes.
+// Returns the parsed raw record and number of bytes consumed.
+func ParseRawRecord(data []byte) (*RawRecord, int, error) {
 	if len(data) < 2 {
 		return nil, 0, ErrInvalidRecord
 	}
@@ -48,50 +57,38 @@ func ParseRecord(data []byte) (*protocol.DataRecord, int, error) {
 	pos += difInfo.DataLen
 
 	// Decode value
-	var rawValue int64
-	var floatValue float64
-	var isFloat bool
-
-	switch difInfo.DataType {
-	case TypeInt:
-		rawValue = DecodeInt(valueData)
-	case TypeBCD:
-		rawValue = DecodeBCD(valueData)
-	case TypeReal:
-		floatValue = DecodeReal(valueData)
-		isFloat = true
-	}
-
-	// Apply multiplier
-	var finalValue any
-	if isFloat {
-		finalValue = floatValue * vifInfo.Multiplier
-	} else {
-		finalValue = float64(rawValue) * vifInfo.Multiplier
-	}
-
-	record := &protocol.DataRecord{
+	record := &RawRecord{
 		Function:    difInfo.Function.String(),
 		StorageNum:  difInfo.StorageNum,
 		Description: vifInfo.Description,
-		Value:       finalValue,
 		Unit:        vifInfo.Unit,
+		Multiplier:  vifInfo.Multiplier,
+	}
+
+	switch difInfo.DataType {
+	case TypeInt:
+		record.RawValue = DecodeInt(valueData)
+	case TypeBCD:
+		record.RawValue = DecodeBCD(valueData)
+	case TypeReal:
+		record.FloatValue = DecodeReal(valueData)
+		record.IsFloat = true
 	}
 
 	return record, pos, nil
 }
 
-// ParseRecords parses all data records from the given bytes.
-func ParseRecords(data []byte) ([]protocol.DataRecord, error) {
-	var records []protocol.DataRecord
+// ParseRawRecords parses all data records from the given bytes.
+func ParseRawRecords(data []byte) ([]*RawRecord, error) {
+	var records []*RawRecord
 	pos := 0
 
 	for pos < len(data) {
-		record, n, err := ParseRecord(data[pos:])
+		record, n, err := ParseRawRecord(data[pos:])
 		if err != nil {
 			return records, err
 		}
-		records = append(records, *record)
+		records = append(records, record)
 		pos += n
 	}
 

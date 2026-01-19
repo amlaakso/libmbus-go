@@ -1,6 +1,12 @@
 package protocol
 
-import "fmt"
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+
+	"github.com/antti/libmbus-go/mbus/data"
+)
 
 // Medium represents the type of meter.
 type Medium byte
@@ -68,4 +74,64 @@ type DataRecord struct {
 	Description string `json:"description"`
 	Value       any    `json:"value"`
 	Unit        string `json:"unit"`
+}
+
+var (
+	ErrNotRSPUD     = errors.New("not a RSP_UD frame")
+	ErrDataTooShort = errors.New("telegram data too short")
+)
+
+// ParseTelegram parses a Frame into a Telegram.
+func ParseTelegram(frame *Frame) (*Telegram, error) {
+	if frame.Type != FrameTypeLong {
+		return nil, ErrNotRSPUD
+	}
+
+	// CI=0x72 is RSP_UD (response with variable data)
+	if frame.CI != 0x72 {
+		return nil, fmt.Errorf("%w: CI=%#x", ErrNotRSPUD, frame.CI)
+	}
+
+	if len(frame.Data) < 12 {
+		return nil, ErrDataTooShort
+	}
+
+	d := frame.Data
+
+	tel := &Telegram{
+		Address:      int(frame.Address),
+		DeviceID:     binary.LittleEndian.Uint32(d[0:4]),
+		Manufacturer: DecodeManufacturer(d[4], d[5]),
+		Version:      d[6],
+		Medium:       Medium(d[7]),
+		AccessNumber: int(d[8]),
+		Status:       d[9],
+		// d[10:12] is signature, ignored
+	}
+
+	// Parse data records
+	if len(d) > 12 {
+		rawRecords, err := data.ParseRawRecords(d[12:])
+		if err != nil {
+			return tel, err // return partial result
+		}
+		tel.DataRecords = make([]DataRecord, len(rawRecords))
+		for i, raw := range rawRecords {
+			var value any
+			if raw.IsFloat {
+				value = raw.FloatValue * raw.Multiplier
+			} else {
+				value = float64(raw.RawValue) * raw.Multiplier
+			}
+			tel.DataRecords[i] = DataRecord{
+				Function:    raw.Function,
+				StorageNum:  raw.StorageNum,
+				Description: raw.Description,
+				Value:       value,
+				Unit:        raw.Unit,
+			}
+		}
+	}
+
+	return tel, nil
 }
