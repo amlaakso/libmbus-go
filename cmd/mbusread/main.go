@@ -8,56 +8,56 @@ import (
 	"github.com/amlaakso/libmbus-go/mbus"
 )
 
+var (
+	baudRate = flag.Int("baud", 2400, "Baud rate")
+	timeout  = flag.Duration("timeout", mbus.DefaultConfig.Timeout, "Read timeout")
+	jsonOut  = flag.Bool("json", false, "Output as JSON")
+)
+
 func main() {
-	baudRate := flag.Int("baud", 2400, "Baud rate")
-	jsonOutput := flag.Bool("json", false, "Output as JSON")
-	timeout := flag.Duration("timeout", mbus.DefaultConfig.Timeout, "Read timeout")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: mbusread <command> [options] <device>")
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Commands:")
+		fmt.Fprintln(os.Stderr, "  scan    Scan for devices (primary addresses 0-250)")
+		fmt.Fprintln(os.Stderr, "  read    Read data from a meter")
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Global options:")
+		flag.PrintDefaults()
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Run 'mbusread <command> -h' for command-specific help.")
+	}
+
 	flag.Parse()
 
 	if flag.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: mbusread [options] <device>")
-		fmt.Fprintln(os.Stderr, "  e.g., mbusread /dev/ttyUSB0")
-		flag.PrintDefaults()
+		flag.Usage()
 		os.Exit(1)
 	}
 
-	device := flag.Arg(0)
-	config := mbus.DefaultConfig
-	config.BaudRate = *baudRate
-	config.Timeout = *timeout
+	cmd := flag.Arg(0)
+	args := flag.Args()[1:]
 
-	reader, err := mbus.NewSerialReader(device, config)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error opening %s: %v\n", device, err)
+	switch cmd {
+	case "scan":
+		cmdScan(args)
+	case "read":
+		cmdRead(args)
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", cmd)
+		flag.Usage()
 		os.Exit(1)
 	}
-	defer reader.Close()
+}
 
-	fmt.Fprintf(os.Stderr, "Reading from %s at %d baud...\n", device, config.BaudRate)
+// cmdScan scans for devices on the M-Bus (stub - to be implemented in Task 8)
+func cmdScan(args []string) {
+	fmt.Fprintln(os.Stderr, "scan command not yet implemented")
+	os.Exit(1)
+}
 
-	telegram, err := reader.ReadTelegram()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error reading telegram: %v\n", err)
-		os.Exit(1)
-	}
-
-	if *jsonOutput {
-		data, err := telegram.JSONIndent()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error encoding JSON: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Println(string(data))
-	} else {
-		fmt.Printf("Address:      %d\n", telegram.Address)
-		fmt.Printf("Manufacturer: %s\n", telegram.Manufacturer)
-		fmt.Printf("Device ID:    %d\n", telegram.DeviceID)
-		fmt.Printf("Medium:       %s\n", telegram.Medium)
-		fmt.Printf("Version:      %d\n", telegram.Version)
-		fmt.Printf("Status:       %#x\n", telegram.Status)
-		fmt.Printf("\nData Records:\n")
-		for i, rec := range telegram.DataRecords {
-			fmt.Printf("  %d. %s: %v %s (%s)\n", i+1, rec.Description, rec.Value, rec.Unit, rec.Function)
-		}
-	}
+// cmdRead reads data from a meter (stub - to be implemented in Task 9)
+func cmdRead(args []string) {
+	fmt.Fprintln(os.Stderr, "read command not yet implemented")
+	os.Exit(1)
 }
