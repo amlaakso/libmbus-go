@@ -46,10 +46,37 @@ func main() {
 
 ```bash
 go install github.com/amlaakso/libmbus-go/cmd/mbusread@latest
-
-mbusread /dev/ttyUSB0
-mbusread -baud 9600 -json /dev/ttyUSB0
 ```
+
+### Scan for devices
+
+```bash
+mbusread scan /dev/ttyUSB0
+mbusread scan -start 1 -end 50 /dev/ttyUSB0
+mbusread scan -json /dev/ttyUSB0
+```
+
+### Read from a meter
+
+```bash
+# Passive read (wait for data)
+mbusread read /dev/ttyUSB0
+
+# Read by primary address
+mbusread read -addr 5 /dev/ttyUSB0
+
+# Read by secondary address
+mbusread read -secondary 007251601AC48411 /dev/ttyUSB0
+
+# JSON output
+mbusread read -addr 5 -json /dev/ttyUSB0
+```
+
+### Global options
+
+- `-baud`: Baud rate (default 2400)
+- `-timeout`: Read timeout (default 3s)
+- `-json`: Output as JSON
 
 ## Configuration
 
@@ -62,6 +89,8 @@ Default serial settings (standard M-bus):
 
 ## Supported Features
 
+- Primary address scanning (0-250)
+- Primary and secondary address reads
 - Long frame parsing with checksum validation
 - RSP_UD telegram decoding
 - Common data types: integers, BCD, 32-bit real
