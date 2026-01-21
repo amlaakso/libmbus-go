@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/antti/libmbus-go/mbus/protocol"
+	"github.com/amlaakso/libmbus-go/mbus/protocol"
 )
 
 type mockPort struct {

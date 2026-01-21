@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/antti/libmbus-go/mbus/data"
+	"github.com/amlaakso/libmbus-go/mbus/data"
 )
 
 // Medium represents the type of meter.

@@ -2,8 +2,8 @@
 package mbus
 
 import (
-	"github.com/antti/libmbus-go/mbus/protocol"
-	"github.com/antti/libmbus-go/mbus/serial"
+	"github.com/amlaakso/libmbus-go/mbus/protocol"
+	"github.com/amlaakso/libmbus-go/mbus/serial"
 )
 
 // Re-export key types

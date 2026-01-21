@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/antti/libmbus-go/mbus"
+	"github.com/amlaakso/libmbus-go/mbus"
 )
 
 func main() {

@@ -1,4 +1,4 @@
-module github.com/antti/libmbus-go
+module github.com/amlaakso/libmbus-go
 
 go 1.25.6
 

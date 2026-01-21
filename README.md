@@ -5,7 +5,7 @@ Pure Go library for reading and parsing M-bus meter data.
 ## Installation
 
 ```bash
-go get github.com/antti/libmbus-go
+go get github.com/amlaakso/libmbus-go
 ```
 
 ## Usage
@@ -17,7 +17,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/antti/libmbus-go/mbus"
+    "github.com/amlaakso/libmbus-go/mbus"
 )
 
 func main() {
@@ -45,7 +45,7 @@ func main() {
 ## CLI Tool
 
 ```bash
-go install github.com/antti/libmbus-go/cmd/mbusread@latest
+go install github.com/amlaakso/libmbus-go/cmd/mbusread@latest
 
 mbusread /dev/ttyUSB0
 mbusread -baud 9600 -json /dev/ttyUSB0
