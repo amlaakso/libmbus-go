@@ -136,8 +136,95 @@ func cmdScan(args []string) {
 	}
 }
 
-// cmdRead reads data from a meter (stub - to be implemented in Task 9)
 func cmdRead(args []string) {
-	fmt.Fprintln(os.Stderr, "read command not yet implemented")
-	os.Exit(1)
+	fs := flag.NewFlagSet("read", flag.ExitOnError)
+	addr := fs.Int("addr", -1, "Primary address (0-250)")
+	secondary := fs.String("secondary", "", "Secondary address (16 hex chars)")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: mbusread read [options] <device>")
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Read data from an M-Bus meter.")
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Options:")
+		fs.PrintDefaults()
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "If neither -addr nor -secondary is specified, performs passive read.")
+	}
+	fs.Parse(args)
+
+	if fs.NArg() < 1 {
+		fs.Usage()
+		os.Exit(1)
+	}
+
+	device := fs.Arg(0)
+
+	config := mbus.DefaultConfig
+	config.BaudRate = *baudRate
+	config.Timeout = *timeout
+
+	reader, err := mbus.NewSerialReader(device, config)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error opening %s: %v\n", device, err)
+		os.Exit(1)
+	}
+	defer reader.Close()
+
+	var telegram *mbus.Telegram
+
+	switch {
+	case *secondary != "":
+		// Secondary address read
+		if !*jsonOut {
+			fmt.Fprintf(os.Stderr, "Selecting secondary address %s...\n", *secondary)
+		}
+		if err := reader.SelectSecondary(*secondary); err != nil {
+			fmt.Fprintf(os.Stderr, "Error selecting device: %v\n", err)
+			os.Exit(1)
+		}
+		telegram, err = reader.RequestDataSecondary()
+
+	case *addr >= 0:
+		// Primary address read
+		if !*jsonOut {
+			fmt.Fprintf(os.Stderr, "Reading from address %d...\n", *addr)
+		}
+		telegram, err = reader.RequestData(byte(*addr))
+
+	default:
+		// Passive read (original behavior)
+		if !*jsonOut {
+			fmt.Fprintf(os.Stderr, "Reading from %s at %d baud...\n", device, config.BaudRate)
+		}
+		telegram, err = reader.ReadTelegram()
+	}
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error reading telegram: %v\n", err)
+		os.Exit(1)
+	}
+
+	printTelegram(telegram)
+}
+
+func printTelegram(telegram *mbus.Telegram) {
+	if *jsonOut {
+		data, err := telegram.JSONIndent()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error encoding JSON: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(string(data))
+	} else {
+		fmt.Printf("Address:      %d\n", telegram.Address)
+		fmt.Printf("Manufacturer: %s\n", telegram.Manufacturer)
+		fmt.Printf("Device ID:    %d\n", telegram.DeviceID)
+		fmt.Printf("Medium:       %s\n", telegram.Medium)
+		fmt.Printf("Version:      %d\n", telegram.Version)
+		fmt.Printf("Status:       %#x\n", telegram.Status)
+		fmt.Printf("\nData Records:\n")
+		for i, rec := range telegram.DataRecords {
+			fmt.Printf("  %d. %s: %v %s (%s)\n", i+1, rec.Description, rec.Value, rec.Unit, rec.Function)
+		}
+	}
 }
