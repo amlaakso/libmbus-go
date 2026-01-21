@@ -96,3 +96,33 @@ func (r *Reader) RequestData(address byte) (*Telegram, error) {
 
 	return protocol.ParseTelegram(respFrame)
 }
+
+// SelectSecondary sends a SELECT command with the secondary address.
+// After selection, the device responds on the network layer address (0xFD).
+func (r *Reader) SelectSecondary(secondaryAddr string) error {
+	frame, err := protocol.BuildSelectSecondaryFrame(secondaryAddr)
+	if err != nil {
+		return err
+	}
+
+	if err := r.sr.WriteFrame(frame); err != nil {
+		return err
+	}
+
+	resp, err := r.sr.ReadFrame()
+	if err != nil {
+		return ErrNoResponse
+	}
+
+	if resp.Type != protocol.FrameTypeSingleChar {
+		return ErrCollision
+	}
+
+	return nil
+}
+
+// RequestDataSecondary requests data from a previously selected device.
+// Must be called after SelectSecondary.
+func (r *Reader) RequestDataSecondary() (*Telegram, error) {
+	return r.RequestData(protocol.AddressNetworkLayer)
+}

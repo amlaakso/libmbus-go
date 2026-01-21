@@ -195,3 +195,58 @@ func TestRequestData(t *testing.T) {
 		t.Errorf("control = %#x, want %#x", written[1], protocol.ControlReqUD2)
 	}
 }
+
+func TestSelectSecondary(t *testing.T) {
+	var written []byte
+	port := &mockPort{
+		readData: []byte{protocol.AckByte}, // ACK response
+		written:  &written,
+	}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	err := reader.SelectSecondary("7856341201AC0107")
+	if err != nil {
+		t.Fatalf("SelectSecondary error: %v", err)
+	}
+
+	// Verify long frame was sent with correct CI
+	if written[0] != 0x68 {
+		t.Errorf("start = %#x, want 0x68", written[0])
+	}
+	if written[6] != protocol.CISelectSecondary {
+		t.Errorf("CI = %#x, want %#x", written[6], protocol.CISelectSecondary)
+	}
+}
+
+func TestRequestDataSecondary(t *testing.T) {
+	// Valid RSP_UD response
+	response := []byte{
+		0x68, 0x0F, 0x0F, 0x68,
+		0x08, 0xFD, 0x72, // A=0xFD (network layer)
+		0x01, 0x02, 0x03, 0x04,
+		0x05, 0x06, 0x07, 0x08,
+		0x09, 0x00, 0x00, 0x00,
+		0xA4, 0x16, // Checksum, Stop
+	}
+
+	var written []byte
+	port := &mockPort{
+		readData: response,
+		written:  &written,
+	}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	telegram, err := reader.RequestDataSecondary()
+	if err != nil {
+		t.Fatalf("RequestDataSecondary error: %v", err)
+	}
+
+	if telegram == nil {
+		t.Fatal("telegram is nil")
+	}
+
+	// Verify REQ_UD2 was sent to network layer address
+	if written[2] != protocol.AddressNetworkLayer {
+		t.Errorf("address = %#x, want %#x", written[2], protocol.AddressNetworkLayer)
+	}
+}
