@@ -4,15 +4,41 @@ import (
 	"bytes"
 	"testing"
 	"time"
+
+	"github.com/amlaakso/libmbus-go/mbus/protocol"
 )
 
 type mockPort struct {
+	readData []byte
+	readPos  int
+	written  *[]byte
+}
+
+func (m *mockPort) Read(p []byte) (int, error) {
+	if m.readPos >= len(m.readData) {
+		return 0, nil // Simulate timeout
+	}
+	n := copy(p, m.readData[m.readPos:])
+	m.readPos += n
+	return n, nil
+}
+
+func (m *mockPort) Write(p []byte) (int, error) {
+	*m.written = append(*m.written, p...)
+	return len(p), nil
+}
+
+func (m *mockPort) Close() error                         { return nil }
+func (m *mockPort) SetReadTimeout(t time.Duration) error { return nil }
+
+// mockPortFromReader wraps bytes.Reader for backward compatibility with existing tests
+type mockPortFromReader struct {
 	*bytes.Reader
 }
 
-func (m *mockPort) Write(p []byte) (int, error)          { return len(p), nil }
-func (m *mockPort) Close() error                         { return nil }
-func (m *mockPort) SetReadTimeout(t time.Duration) error { return nil }
+func (m *mockPortFromReader) Write(p []byte) (int, error)          { return len(p), nil }
+func (m *mockPortFromReader) Close() error                         { return nil }
+func (m *mockPortFromReader) SetReadTimeout(t time.Duration) error { return nil }
 
 func TestReaderReadTelegram(t *testing.T) {
 	// Complete frame with RSP_UD telegram
@@ -38,7 +64,7 @@ func TestReaderReadTelegram(t *testing.T) {
 	}
 	data = append(data, sum, 0x16)
 
-	port := &mockPort{bytes.NewReader(data)}
+	port := &mockPortFromReader{bytes.NewReader(data)}
 	reader := NewReaderFromPort(port, DefaultConfig)
 
 	tel, err := reader.ReadTelegram()
@@ -78,7 +104,7 @@ func TestTelegramJSON(t *testing.T) {
 	}
 	data = append(data, sum, 0x16)
 
-	port := &mockPort{bytes.NewReader(data)}
+	port := &mockPortFromReader{bytes.NewReader(data)}
 	reader := NewReaderFromPort(port, DefaultConfig)
 
 	tel, err := reader.ReadTelegram()
@@ -97,5 +123,38 @@ func TestTelegramJSON(t *testing.T) {
 	}
 	if !bytes.Contains(jsonBytes, []byte(`"medium":"Water"`)) {
 		t.Errorf("JSON missing medium: %s", json)
+	}
+}
+
+func TestSendPing(t *testing.T) {
+	var written []byte
+	port := &mockPort{
+		readData: []byte{protocol.AckByte}, // Device responds with ACK
+		written:  &written,
+	}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	err := reader.SendPing(5)
+	if err != nil {
+		t.Fatalf("SendPing error: %v", err)
+	}
+
+	// Verify SND_NKE frame was sent
+	expected := []byte{0x10, 0x40, 0x05, 0x45, 0x16}
+	if !bytes.Equal(written, expected) {
+		t.Errorf("written = %x, want %x", written, expected)
+	}
+}
+
+func TestSendPingTimeout(t *testing.T) {
+	port := &mockPort{
+		readData: []byte{}, // No response
+		written:  new([]byte),
+	}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	err := reader.SendPing(5)
+	if err == nil {
+		t.Error("expected timeout error")
 	}
 }

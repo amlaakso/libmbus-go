@@ -2,8 +2,15 @@
 package mbus
 
 import (
+	"errors"
+
 	"github.com/amlaakso/libmbus-go/mbus/protocol"
 	"github.com/amlaakso/libmbus-go/mbus/serial"
+)
+
+var (
+	ErrNoResponse = errors.New("no response from device")
+	ErrCollision  = errors.New("collision detected (multiple devices responded)")
 )
 
 // Re-export key types
@@ -53,4 +60,24 @@ func (r *Reader) ReadTelegram() (*Telegram, error) {
 // Close closes the underlying serial port.
 func (r *Reader) Close() error {
 	return r.sr.Close()
+}
+
+// SendPing sends SND_NKE to an address and waits for ACK.
+// Returns nil if device responds, ErrNoResponse if no response.
+func (r *Reader) SendPing(address byte) error {
+	frame := protocol.BuildShortFrame(protocol.ControlSndNke, address)
+	if err := r.sr.WriteFrame(frame); err != nil {
+		return err
+	}
+
+	resp, err := r.sr.ReadFrame()
+	if err != nil {
+		return ErrNoResponse
+	}
+
+	if resp.Type != protocol.FrameTypeSingleChar {
+		return ErrCollision
+	}
+
+	return nil
 }
