@@ -158,3 +158,40 @@ func TestSendPingTimeout(t *testing.T) {
 		t.Error("expected timeout error")
 	}
 }
+
+func TestRequestData(t *testing.T) {
+	// Valid RSP_UD long frame response
+	response := []byte{
+		0x68, 0x0F, 0x0F, 0x68, // Long frame header
+		0x08, 0x05, 0x72,       // C=0x08, A=5, CI=0x72 (RSP_UD)
+		0x01, 0x02, 0x03, 0x04, // Device ID
+		0x05, 0x06,             // Manufacturer
+		0x07,                   // Version
+		0x08,                   // Medium
+		0x09,                   // Access number
+		0x00,                   // Status
+		0x00, 0x00,             // Signature
+		0xAC, 0x16,             // Checksum, Stop
+	}
+
+	var written []byte
+	port := &mockPort{
+		readData: response,
+		written:  &written,
+	}
+	reader := NewReaderFromPort(port, DefaultConfig)
+
+	telegram, err := reader.RequestData(5)
+	if err != nil {
+		t.Fatalf("RequestData error: %v", err)
+	}
+
+	if telegram.Address != 5 {
+		t.Errorf("Address = %d, want 5", telegram.Address)
+	}
+
+	// Verify REQ_UD2 frame was sent
+	if written[1] != protocol.ControlReqUD2 {
+		t.Errorf("control = %#x, want %#x", written[1], protocol.ControlReqUD2)
+	}
+}

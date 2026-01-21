@@ -81,3 +81,18 @@ func (r *Reader) SendPing(address byte) error {
 
 	return nil
 }
+
+// RequestData sends REQ_UD2 to request data from a primary address.
+func (r *Reader) RequestData(address byte) (*Telegram, error) {
+	frame := protocol.BuildShortFrame(protocol.ControlReqUD2, address)
+	if err := r.sr.WriteFrame(frame); err != nil {
+		return nil, err
+	}
+
+	respFrame, err := r.sr.ReadFrame()
+	if err != nil {
+		return nil, err
+	}
+
+	return protocol.ParseTelegram(respFrame)
+}
