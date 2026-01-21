@@ -65,3 +65,34 @@ func TestReadFrameACK(t *testing.T) {
 		t.Errorf("Type = %v, want FrameTypeSingleChar", frame.Type)
 	}
 }
+
+func TestWriteFrame(t *testing.T) {
+	var written []byte
+	port := &mockWritePort{
+		Reader:  bytes.NewReader([]byte{protocol.AckByte}),
+		written: &written,
+	}
+	reader := NewReader(port, DefaultConfig())
+
+	frame := []byte{0x10, 0x40, 0x05, 0x45, 0x16}
+	err := reader.WriteFrame(frame)
+	if err != nil {
+		t.Fatalf("WriteFrame error: %v", err)
+	}
+
+	if !bytes.Equal(written, frame) {
+		t.Errorf("written = %v, want %v", written, frame)
+	}
+}
+
+type mockWritePort struct {
+	*bytes.Reader
+	written *[]byte
+}
+
+func (m *mockWritePort) Write(p []byte) (int, error) {
+	*m.written = append(*m.written, p...)
+	return len(p), nil
+}
+func (m *mockWritePort) Close() error                         { return nil }
+func (m *mockWritePort) SetReadTimeout(t time.Duration) error { return nil }

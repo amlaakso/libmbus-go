@@ -120,6 +120,12 @@ func (r *Reader) readShortFrame() (*protocol.Frame, error) {
 	return protocol.ParseFrame(full)
 }
 
+// WriteFrame writes a raw frame to the serial port.
+func (r *Reader) WriteFrame(frame []byte) error {
+	_, err := r.port.Write(frame)
+	return err
+}
+
 // Close closes the underlying port.
 func (r *Reader) Close() error {
 	return r.port.Close()
